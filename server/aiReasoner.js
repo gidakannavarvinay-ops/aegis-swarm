@@ -1,37 +1,5 @@
-const fs = require('fs');
 const path = require('path');
-
-/**
- * Loads key=value pairs from /server/.env into process.env if not already set.
- */
-function loadLocalEnv() {
-  const envPath = path.join(__dirname, '.env');
-  if (!fs.existsSync(envPath)) return;
-  try {
-    const content = fs.readFileSync(envPath, 'utf8');
-    for (const rawLine of content.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith('#')) continue;
-      const eqIdx = line.indexOf('=');
-      if (eqIdx === -1) continue;
-      const key = line.slice(0, eqIdx).trim();
-      let val = line.slice(eqIdx + 1).trim();
-      if (
-        (val.startsWith('"') && val.endsWith('"')) ||
-        (val.startsWith("'") && val.endsWith("'"))
-      ) {
-        val = val.slice(1, -1);
-      }
-      if (!process.env[key]) {
-        process.env[key] = val;
-      }
-    }
-  } catch {
-    // Ignore malformed .env and fall back to deterministic reasoning
-  }
-}
-
-loadLocalEnv();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const BENGALURU_LOCATIONS = [
   { name: 'Mysore Road', lat: 12.942, lng: 77.523 },
@@ -138,6 +106,35 @@ function fallbackParseCommand(command, camps = []) {
   };
 }
 
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3.8-flash'];
+
+async function callGemini(apiKey, payload, timeoutMs = 6000) {
+  for (const model of GEMINI_MODELS) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) continue;
+      const data = await response.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (text) return text;
+    } catch {
+      // Try next model or fall back to deterministic logic
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  return null;
+}
+
 /**
  * Parses a natural-language disaster command into structured swarm actions.
  * Uses Gemini API when GEMINI_API_KEY is configured, with a deterministic
@@ -159,35 +156,20 @@ Return JSON matching one of:
 2) {"intent":"SUPPLY_REQUEST","itemCol":"water_liters|medical_kits|food_rations|generators","qty":400,"campId":null,"campName":"...","lat":12.9077,"lng":77.482}
 3) {"intent":"FORCE_REROUTE"}`;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4000);
+  const rawText = await callGemini(apiKey, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 256,
+      responseMimeType: 'application/json',
+    },
+  });
+
+  if (!rawText) {
+    return { parsed: fallbackParseCommand(command, camps), source: 'deterministic' };
+  }
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 180,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      return { parsed: fallbackParseCommand(command, camps), source: 'deterministic' };
-    }
-    const data = await response.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!rawText) {
-      return { parsed: fallbackParseCommand(command, camps), source: 'deterministic' };
-    }
     const parsed = JSON.parse(rawText);
     if (!parsed || !parsed.intent) {
       return { parsed: fallbackParseCommand(command, camps), source: 'deterministic' };
@@ -195,8 +177,6 @@ Return JSON matching one of:
     return { parsed, source: 'gemini' };
   } catch {
     return { parsed: fallbackParseCommand(command, camps), source: 'deterministic' };
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
@@ -222,35 +202,13 @@ async function generateTacticalSummary({
     `Write ONE crisp, tactical executive sentence (max 24 words) summarizing this action: ` +
     `Action=${actionType}, Unit=${callsign}, Destination=${campName}, Cargo=${cargo}, Distance=${distanceKm} km, ETA=${etaMinutes} min.`;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4000);
-
-  try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 60,
-        },
-      }),
-    });
-
-    if (!response.ok) return null;
-    const data = await response.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    return text || null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timeout);
-  }
+  return callGemini(apiKey, {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.2,
+      maxOutputTokens: 80,
+    },
+  });
 }
 
 module.exports = {
