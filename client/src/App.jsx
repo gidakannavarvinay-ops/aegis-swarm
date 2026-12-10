@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import 'leaflet/dist/leaflet.css';
 import {
   Activity,
   AlertTriangle,
@@ -153,7 +154,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-slate-950 text-slate-100 overflow-x-hidden lg:overflow-hidden">
+    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 overflow-x-hidden">
       {/* Top Command Header */}
       <header className="shrink-0 border-b border-slate-800/90 bg-slate-950/95 backdrop-blur-md px-4 lg:px-6 py-3.5">
         <div className="flex flex-col gap-3.5">
@@ -327,7 +328,7 @@ export default function App() {
       {/* Main Split Workspace: Left 65% Map + Fleet/Camp Drawer, Right 35% Agent Swarm Feed */}
       <main className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 p-4 lg:p-5">
         <section className="w-full lg:w-[65%] flex flex-col gap-3 min-h-0">
-          <div className="h-[400px] lg:h-auto lg:flex-1 min-h-0">
+          <div className="h-[460px] lg:h-[540px] lg:flex-1 min-h-[420px]">
             <TacticalMap
               warehouses={swarmState.warehouses}
               reliefCamps={swarmState.relief_camps}
@@ -345,7 +346,7 @@ export default function App() {
           </div>
         </section>
 
-        <section className="w-full lg:w-[35%] h-[460px] lg:h-full min-h-0">
+        <section className="w-full lg:w-[35%] h-[520px] lg:h-[762px] min-h-[460px]">
           <AgentFeed
             logs={swarmState.agent_logs}
             onSendCommand={handleSendCommand}

@@ -1,7 +1,18 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Circle, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { Crosshair, Layers } from 'lucide-react';
+
+// Fix default Leaflet marker icon paths in Vite / React-Leaflet
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
+});
 
 const BENGALURU_CENTER = [12.9716, 77.5946];
 
@@ -164,6 +175,32 @@ function createHazardCenterIcon(severity) {
   });
 }
 
+function MapResizeHandler() {
+  const map = useMap();
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      map.invalidateSize();
+    }, 100);
+
+    const container = map.getContainer();
+    let observer;
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      observer = new ResizeObserver(() => {
+        map.invalidateSize();
+      });
+      observer.observe(container);
+    }
+
+    return () => {
+      clearTimeout(timer);
+      if (observer) observer.disconnect();
+    };
+  }, [map]);
+
+  return null;
+}
+
 function RecenterControl() {
   const map = useMap();
 
@@ -212,7 +249,7 @@ export default function TacticalMap({
   hazards = [],
 }) {
   return (
-    <div className="relative w-full h-full rounded-xl overflow-hidden border border-slate-800 bg-slate-900/50 shadow-2xl">
+    <div className="relative w-full h-full min-h-[420px] rounded-xl overflow-hidden border border-slate-800 bg-slate-900/50 shadow-2xl">
       {/* Top-left tactical HUD badge */}
       <div className="absolute top-3 left-14 z-[400] flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-900/90 border border-slate-700/80 backdrop-blur-sm shadow-lg pointer-events-none">
         <Layers className="w-3.5 h-3.5 text-cyan-400" />
@@ -225,6 +262,7 @@ export default function TacticalMap({
         center={BENGALURU_CENTER}
         zoom={10}
         className="w-full h-full"
+        style={{ height: '100%', width: '100%', minHeight: '420px' }}
         zoomControl={true}
       >
         <TileLayer
@@ -232,6 +270,7 @@ export default function TacticalMap({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
         />
 
+        <MapResizeHandler />
         <RecenterControl />
 
         {/* Hazard Zones */}
