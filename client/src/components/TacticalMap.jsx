@@ -1,18 +1,7 @@
 import React, { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Circle, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { Crosshair, Layers } from 'lucide-react';
-
-// Fix default Leaflet marker icon paths in Vite / React-Leaflet
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
-});
 
 const BENGALURU_CENTER = [12.9716, 77.5946];
 
@@ -248,8 +237,17 @@ export default function TacticalMap({
   vehicles = [],
   hazards = [],
 }) {
+  const hasValidCenter =
+    Array.isArray(BENGALURU_CENTER) &&
+    BENGALURU_CENTER.length === 2 &&
+    Number.isFinite(BENGALURU_CENTER[0]) &&
+    Number.isFinite(BENGALURU_CENTER[1]);
+
   return (
-    <div className="relative w-full h-full min-h-[420px] rounded-xl overflow-hidden border border-slate-800 bg-slate-900/50 shadow-2xl">
+    <div
+      className="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-900/50 shadow-2xl"
+      style={{ height: '550px', width: '100%' }}
+    >
       {/* Top-left tactical HUD badge */}
       <div className="absolute top-3 left-14 z-[400] flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-900/90 border border-slate-700/80 backdrop-blur-sm shadow-lg pointer-events-none">
         <Layers className="w-3.5 h-3.5 text-cyan-400" />
@@ -258,20 +256,21 @@ export default function TacticalMap({
         </span>
       </div>
 
-      <MapContainer
-        center={BENGALURU_CENTER}
-        zoom={10}
-        className="w-full h-full"
-        style={{ height: '100%', width: '100%', minHeight: '420px' }}
-        zoomControl={true}
-      >
-        <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        />
+      {hasValidCenter && (
+        <MapContainer
+          center={BENGALURU_CENTER}
+          zoom={10}
+          className="w-full h-full"
+          style={{ height: '550px', width: '100%' }}
+          zoomControl={true}
+        >
+          <TileLayer
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          />
 
-        <MapResizeHandler />
-        <RecenterControl />
+          <MapResizeHandler />
+          <RecenterControl />
 
         {/* Hazard Zones */}
         {hazards.map((hazard) => {
@@ -546,7 +545,8 @@ export default function TacticalMap({
             </Popup>
           </Marker>
         ))}
-      </MapContainer>
+        </MapContainer>
+      )}
 
       {/* Bottom-left Tactical Legend */}
       <div className="absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 px-3 py-2 rounded-lg bg-slate-950/90 border border-slate-800 backdrop-blur-md text-[11px] font-mono text-slate-300 shadow-xl">

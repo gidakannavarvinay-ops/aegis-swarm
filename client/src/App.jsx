@@ -328,7 +328,7 @@ export default function App() {
       {/* Main Split Workspace: Left 65% Map + Fleet/Camp Drawer, Right 35% Agent Swarm Feed */}
       <main className="flex-1 min-h-0 flex flex-col lg:flex-row gap-4 p-4 lg:p-5">
         <section className="w-full lg:w-[65%] flex flex-col gap-3 min-h-0">
-          <div className="h-[460px] lg:h-[540px] lg:flex-1 min-h-[420px]">
+          <div style={{ height: '550px', width: '100%' }}>
             <TacticalMap
               warehouses={swarmState.warehouses}
               reliefCamps={swarmState.relief_camps}
